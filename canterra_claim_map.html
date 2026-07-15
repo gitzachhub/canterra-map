@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Canterra Claim Neighbours - NL</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0f1219;
+    --surface:   #161b27;
+    --surface2:  #1e2536;
+    --border:    #252d3d;
+    --text:      #e2e8f0;
+    --muted:     #64748b;
+    --canterra:  #F5A623;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+  }
+
+  .layout {
+    display: flex;
+    height: 100vh;
+  }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    width: 280px;
+    flex-shrink: 0;
+    background: var(--bg);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .sidebar-header {
+    padding: 18px 16px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sidebar-header h1 {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--canterra);
+    margin-bottom: 2px;
+  }
+
+  .sidebar-header p {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.03em;
+    margin-bottom: 10px;
+  }
+
+  .search-row {
+    display: flex;
+    gap: 6px;
+  }
+
+  .search-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    font-size: 11px;
+    padding: 5px 8px;
+    outline: none;
+    font-variant-numeric: tabular-nums;
+  }
+  .search-input::placeholder { color: var(--muted); }
+  .search-input:focus { border-color: var(--canterra); }
+
+  .search-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    font-size: 11px;
+    padding: 5px 10px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.12s;
+  }
+  .search-btn:hover { background: var(--surface); border-color: var(--muted); }
+
+  .search-msg {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 5px;
+    min-height: 13px;
+  }
+
+  .sidebar-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 0;
+  }
+
+  .sidebar-scroll::-webkit-scrollbar { width: 4px; }
+  .sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
+  .sidebar-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .section-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 8px 16px 5px;
+  }
+
+  /* ── CANTERRA ROW ── */
+  .canterra-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 4px;
+  }
+
+  .swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .canterra-row .name {
+    flex: 1;
+    font-weight: 600;
+    font-size: 12px;
+  }
+
+  .canterra-row .meta {
+    font-size: 10px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── PROSPECTOR ROWS ── */
+  .prospector-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 16px;
+    cursor: pointer;
+    transition: background 0.12s;
+    border-radius: 4px;
+    margin: 1px 6px;
+  }
+
+  .prospector-row:hover { background: var(--surface2); }
+  .prospector-row.active { background: var(--surface); }
+
+  .prospector-row .name {
+    flex: 1;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  .prospector-row .meta {
+    font-size: 10px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .tier-sub-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    padding: 6px 16px 3px;
+  }
+
+  .load-btn {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 0.1s, background 0.1s;
+  }
+  .load-btn:hover { border-color: var(--muted); background: var(--surface); }
+  .load-btn.loading { color: var(--muted); cursor: default; }
+  .load-btn.loaded { border-color: transparent; background: transparent; cursor: default; color: var(--muted); }
+
+  /* ── FOOTER ── */
+  .sidebar-footer {
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .action-btn {
+    flex: 1;
+    font-size: 11px;
+    padding: 6px 10px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+    cursor: pointer;
+    text-align: center;
+    transition: background 0.12s;
+    white-space: nowrap;
+  }
+  .action-btn:hover { background: var(--surface); }
+  .action-btn.primary {
+    border-color: var(--canterra);
+    color: var(--canterra);
+  }
+  .action-btn.primary:hover { background: #2a1e00; }
+
+  /* ── MAP ── */
+  #map {
+    flex: 1;
+    z-index: 0;
+  }
+
+  /* Leaflet popup overrides */
+  .leaflet-popup-content-wrapper {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    font-size: 12px;
+  }
+  .leaflet-popup-tip { background: var(--surface); }
+  .leaflet-popup-content { margin: 10px 14px; }
+  .popup-name { font-weight: 700; margin-bottom: 4px; font-size: 13px; }
+  .popup-row { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 11px; margin-top: 2px; }
+  .popup-row span { color: var(--text); }
+
+  /* loading overlay */
+  .map-notice {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 16px;
+    font-size: 11px;
+    color: var(--muted);
+    z-index: 1000;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  .map-notice.hidden { opacity: 0; }
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h1>Canterra Neighbouring Prospectors</h1>
+      <p>NL Mineral Claims</p>
+      <div class="search-row">
+        <input class="search-input" id="lic-search" type="text" placeholder="Licence number..." onkeydown="if(event.key==='Enter')searchLicence()"/>
+        <button class="search-btn" onclick="searchLicence()">Go</button>
+      </div>
+      <div class="search-msg" id="search-msg"></div>
+    </div>
+
+    <div class="sidebar-scroll">
+
+      <!-- Canterra -->
+      <div class="section-label">Target</div>
+      <div class="canterra-row">
+        <div class="swatch" style="background:#F5A623"></div>
+        <div class="name">Canterra Minerals</div>
+        <div class="meta" id="canterra-meta">loading...</div>
+      </div>
+
+      <!-- Prospectors -->
+      <div class="section-label">Neighbours</div>
+      <div class="section-label">Priority</div>
+      <div id="prospector-list"></div>
+
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="action-btn primary" onclick="loadAll()">Load All</button>
+      <button class="action-btn" onclick="fitCanterra()">Fit Canterra</button>
+      <button class="action-btn" onclick="clearAll()">Clear</button>
+    </div>
+  </aside>
+
+  <!-- MAP -->
+  <div id="map"></div>
+  <div class="map-notice hidden" id="notice"></div>
+</div>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────────────────────────────
+const NL_URL = 'https://dnrmaps.gov.nl.ca/arcgis/rest/services/GeoAtlas/Mineral_Lands/MapServer/0/query';
+
+const MAIN_ASSET_BOX = {
+  xmin: -57.484771,
+  ymin: 48.322406,
+  xmax: -55.965724,
+  ymax: 48.930780
+};
+
+const PROSPECTORS = [
+  { name: "Evan Marks",       tier: 1, claims: 539, licences: 8,  color: "#FF6B6B" },
+  { name: "Shawn A. Ryan",    tier: 1, claims: 298, licences: 3,  color: "#4ECDC4" },
+  { name: "Chris Arsenault",  tier: 1, claims: 125, licences: 4,  color: "#A78BFA" },
+  { name: "Angie Stockley",   tier: 2, claims: 129, licences: 86, color: "#34D399" },
+  { name: "Lawrence Peters",  tier: 2, claims: 106, licences: 5,  color: "#E879F9" },
+  { name: "Shane Stares",     tier: 2, claims: 97,  licences: 9,  color: "#F472B6" },
+  { name: "Brian Jones",      tier: 2, claims: 90,  licences: 19, color: "#38BDF8" },
+  { name: "John Barbour",     tier: 2, claims: 86,  licences: 15, color: "#60A5FA" },
+  { name: "Brian Bursey",     tier: 2, claims: 81,  licences: 5,  color: "#E879F9" },
+  { name: "Wayne Woodman",    tier: 3, claims: 64,  licences: 2,  color: "#94A3B8" },
+  { name: "Roland Quinlan",   tier: 3, claims: 63,  licences: 22, color: "#67E8F9" },
+  { name: "Gary Rowsell",     tier: 3, claims: 50,  licences: 8,  color: "#BEF264" },
+  { name: "Travis Jacobs",    tier: 3, claims: 50,  licences: 2,  color: "#FDA4AF" },
+];
+// ────────────────────────────────────────────────────────────────────────────
+
+// Map init
+const map = L.map('map', { zoomControl: true }).setView([48.65, -56.7], 9);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; OpenStreetMap &copy; CARTO',
+  subdomains: 'abcd',
+  maxZoom: 19
+}).addTo(map);
+
+const layers = {}; // name -> L.LayerGroup
+let canterraGroup = null;
+let canterraBounds = null;
+
+// ── FETCH HELPERS ────────────────────────────────────────────────────────────
+async function fetchAll(params) {
+  const features = [];
+  let offset = 0;
+  while (true) {
+    const url = new URL(NL_URL);
+    const p = { ...params, resultOffset: offset, f: 'json' };
+    Object.entries(p).forEach(([k, v]) => url.searchParams.set(k, v));
+    const resp = await fetch(url.toString());
+    const data = await resp.json();
+    const batch = data.features || [];
+    features.push(...batch);
+    if (!data.exceededTransferLimit) break;
+    offset += batch.length;
+  }
+  return features;
+}
+
+function arcgisToLatLng(rings) {
+  // ArcGIS rings: [[lon, lat], ...]  -> Leaflet: [[lat, lon], ...]
+  return rings.map(ring => ring.map(([lon, lat]) => [lat, lon]));
+}
+
+// ── CANTERRA ─────────────────────────────────────────────────────────────────
+async function loadCanterra() {
+  showNotice('Loading Canterra claims...');
+  const features = await fetchAll({
+    where: "CLIENT_NAME='Canterra Minerals Corporation'",
+    outFields: 'CLIENT_NAME,NUMCLAIMS,LICENSE_NBR',
+    outSR: '4326',
+    returnGeometry: 'true',
+  });
+
+  canterraGroup = L.layerGroup();
+  let totalClaims = 0;
+  let bounds = null;
+
+  for (const feat of features) {
+    const rings = feat.geometry?.rings;
+    if (!rings) continue;
+    const attrs = feat.attributes;
+    const latlngs = arcgisToLatLng(rings);
+    totalClaims += attrs.NUMCLAIMS || 0;
+
+    const poly = L.polygon(latlngs, {
+      color: '#F5A623',
+      weight: 1.5,
+      opacity: 0.9,
+      fillColor: '#F5A623',
+      fillOpacity: 0.25,
+    });
+
+    poly.bindPopup(`
+      <div class="popup-name" style="color:#F5A623">Canterra Minerals Corporation</div>
+      <div class="popup-row">Licence <span>${attrs.LICENSE_NBR || '-'}</span></div>
+      <div class="popup-row">Claim cells <span>${attrs.NUMCLAIMS || '-'}</span></div>
+    `);
+
+    const polybounds = poly.getBounds();
+    bounds = bounds ? bounds.extend(polybounds) : polybounds;
+    canterraGroup.addLayer(poly);
+  }
+
+  canterraGroup.addTo(map);
+  indexLayer(canterraGroup);
+  canterraBounds = bounds;
+  if (bounds) map.fitBounds(bounds, { padding: [40, 40] });
+
+  document.getElementById('canterra-meta').textContent = `${features.length} lic`;
+  hideNotice();
+}
+
+// ── PROSPECTORS ──────────────────────────────────────────────────────────────
+function buildSidebar() {
+  const list = document.getElementById('prospector-list');
+  let currentTier = null;
+
+  for (const p of PROSPECTORS) {
+    if (p.tier !== currentTier) {
+      currentTier = p.tier;
+      const label = document.createElement('div');
+      label.className = 'tier-sub-label';
+      label.textContent = `Tier ${p.tier}`;
+      list.appendChild(label);
+    }
+
+    const row = document.createElement('div');
+    row.className = 'prospector-row';
+    row.id = `row-${safeid(p.name)}`;
+    row.innerHTML = `
+      <div class="swatch" style="background:${p.color}"></div>
+      <div class="name">${p.name}</div>
+      <div class="meta">${p.licences} lic</div>
+      <button class="load-btn" id="btn-${safeid(p.name)}" onclick="toggleProspector(event,'${p.name}')">Load</button>
+    `;
+    list.appendChild(row);
+  }
+}
+
+function safeid(name) {
+  return name.replace(/[^a-z0-9]/gi, '_');
+}
+
+async function toggleProspector(e, name) {
+  e.stopPropagation();
+  const sid = safeid(name);
+  const btn = document.getElementById(`btn-${sid}`);
+  const row = document.getElementById(`row-${sid}`);
+
+  if (layers[name]) {
+    // Hide/remove
+    map.removeLayer(layers[name]);
+    delete layers[name];
+    btn.textContent = 'Load';
+    btn.className = 'load-btn';
+    row.classList.remove('active');
+    return;
+  }
+
+  btn.textContent = '...';
+  btn.className = 'load-btn loading';
+  btn.disabled = true;
+
+  const p = PROSPECTORS.find(x => x.name === name);
+  showNotice(`Loading ${name}...`);
+
+  try {
+    const features = await fetchAll({
+      where: `CLIENT_NAME='${name}'`,
+      outFields: 'CLIENT_NAME,NUMCLAIMS,LICENSE_NBR',
+      outSR: '4326',
+      returnGeometry: 'true',
+    });
+
+    const group = L.layerGroup();
+    for (const feat of features) {
+      const rings = feat.geometry?.rings;
+      if (!rings) continue;
+      const attrs = feat.attributes;
+      const latlngs = arcgisToLatLng(rings);
+
+      const poly = L.polygon(latlngs, {
+        color: p.color,
+        weight: 1.5,
+        opacity: 0.9,
+        fillColor: p.color,
+        fillOpacity: 0.2,
+      });
+
+      poly.bindPopup(`
+        <div class="popup-name" style="color:${p.color}">${name}</div>
+        <div class="popup-row">Licence <span>${attrs.LICENSE_NBR || '-'}</span></div>
+        <div class="popup-row">Claim cells <span>${attrs.NUMCLAIMS || '-'}</span></div>
+      `);
+
+      group.addLayer(poly);
+    }
+
+    group.addTo(map);
+    indexLayer(group);
+    layers[name] = group;
+    btn.textContent = 'Hide';
+    btn.className = 'load-btn loaded';
+    btn.disabled = false;
+    row.classList.add('active');
+  } catch (err) {
+    btn.textContent = 'Error';
+    btn.className = 'load-btn';
+    btn.disabled = false;
+    console.error(err);
+  }
+
+  hideNotice();
+}
+
+// ── BULK ACTIONS ─────────────────────────────────────────────────────────────
+async function loadAll() {
+  for (const p of PROSPECTORS) {
+    if (!layers[p.name]) {
+      const btn = document.getElementById(`btn-${safeid(p.name)}`);
+      await toggleProspector({ stopPropagation: () => {} }, p.name);
+      await new Promise(r => setTimeout(r, 120)); // small gap between requests
+    }
+  }
+}
+
+function fitCanterra() {
+  if (canterraBounds) map.fitBounds(canterraBounds, { padding: [40, 40] });
+}
+
+function clearAll() {
+  for (const name of Object.keys(layers)) {
+    map.removeLayer(layers[name]);
+    delete layers[name];
+    const sid = safeid(name);
+    const btn = document.getElementById(`btn-${sid}`);
+    const row = document.getElementById(`row-${sid}`);
+    if (btn) { btn.textContent = 'Load'; btn.className = 'load-btn'; btn.disabled = false; }
+    if (row) row.classList.remove('active');
+  }
+}
+
+// ── NOTICE ───────────────────────────────────────────────────────────────────
+function showNotice(msg) {
+  const el = document.getElementById('notice');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+function hideNotice() {
+  document.getElementById('notice').classList.add('hidden');
+}
+
+// ── LICENCE SEARCH ───────────────────────────────────────────────────────────
+// Index: licence number -> { layer: L.Polygon, bounds }
+const licenceIndex = {};
+
+function indexLayer(group) {
+  group.eachLayer(poly => {
+    const popup = poly.getPopup();
+    if (!popup) return;
+    const content = popup.getContent();
+    const match = content.match(/Licence <span>([^<]+)<\/span>/);
+    if (match && match[1] !== '-') {
+      licenceIndex[match[1].trim()] = poly;
+    }
+  });
+}
+
+function searchLicence() {
+  const val = document.getElementById('lic-search').value.trim();
+  const msg = document.getElementById('search-msg');
+  if (!val) { msg.textContent = ''; return; }
+
+  const poly = licenceIndex[val];
+  if (!poly) {
+    msg.textContent = 'Licence not found - make sure it is loaded.';
+    return;
+  }
+
+  map.fitBounds(poly.getBounds(), { maxZoom: 10, padding: [60, 60] });
+  poly.openPopup();
+  msg.textContent = '';
+}
+
+// ── INIT ─────────────────────────────────────────────────────────────────────
+buildSidebar();
+loadCanterra();
+</script>
+</body>
+</html>
